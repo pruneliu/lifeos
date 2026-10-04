@@ -13,6 +13,7 @@ struct HealthView: View {
 
     @AppStorage("language") private var language = "en"
     @AppStorage("LastHealthBriefingDate") private var lastBriefingDate: String = ""
+    @AppStorage("LastHealthBriefingText") private var lastBriefingText: String = ""
 
     @State private var age: Int = 25
     @State private var weightKg: Double = 65
@@ -24,6 +25,7 @@ struct HealthView: View {
     @State private var showEditSheet = false
 
     @State private var aiAnalysis: String?
+    @State private var isAnalysisExpanded = false
     @State private var isAnalyzing = false
     @State private var analysisError: String?
 
@@ -91,6 +93,9 @@ struct HealthView: View {
             }
             .onAppear {
                 loadData()
+                if aiAnalysis == nil, !canGenerateBriefing, !lastBriefingText.isEmpty {
+                    aiAnalysis = lastBriefingText
+                }
                 Task {
                     await healthKitManager.requestAuthorization()
                     await healthKitManager.fetchTodaySteps()
@@ -806,10 +811,20 @@ struct HealthView: View {
                             Text(section.content)
                                 .font(.subheadline)
                                 .foregroundStyle(.primary)
-                                .lineLimit(3)
+                                .lineLimit(isAnalysisExpanded ? nil : 3)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
+
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) { isAnalysisExpanded.toggle() }
+                    } label: {
+                        Text(isAnalysisExpanded ? L10n.showLess : L10n.showMore)
+                            .font(.caption)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(.green)
+                    }
+                    .buttonStyle(.plain)
                 }
             } else if analysisError != nil {
                 HStack(spacing: 6) {
@@ -985,12 +1000,7 @@ struct HealthView: View {
     }
 
     private func bmiCategory(_ bmi: Double) -> String {
-        switch bmi {
-        case ..<18.5: return "(Underweight)"
-        case 18.5..<25: return "(Normal)"
-        case 25..<30: return "(Overweight)"
-        default: return "(Obese)"
-        }
+        L10n.bmiCategory(bmi)
     }
 
     // MARK: Weight Progress Helpers
@@ -1215,6 +1225,7 @@ struct HealthView: View {
                     let formatter = DateFormatter()
                     formatter.dateFormat = "yyyy-MM-dd"
                     lastBriefingDate = formatter.string(from: Date.now)
+                    lastBriefingText = result
                 }
             } catch {
                 await MainActor.run {
@@ -1254,7 +1265,7 @@ struct HealthView: View {
             sections.append((title: currentTitle, content: currentContent.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)))
         }
         if sections.isEmpty {
-            sections.append((title: "Analysis", content: text))
+            sections.append((title: L10n.analysis, content: text))
         }
         return sections
     }

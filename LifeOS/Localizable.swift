@@ -269,7 +269,7 @@ enum L10n {
     // AI Summary Cooldown
     static var generateBriefing: String { lang == "zh-Hans" ? "生成简报" : "Generate Briefing" }
     static var briefingReady: String { lang == "zh-Hans" ? "新简报已就绪" : "New briefing available" }
-    static var nextBriefingIn: String { lang == "zh-Hans" ? "下次简报可用时间" : "Next briefing available in" }
+    static var nextBriefingIn: String { lang == "zh-Hans" ? "今天的简报已生成，明天可再次生成" : "Today's briefing is done — the next one is available tomorrow" }
 
     // Health Module Headers
     static var thisWeek: String { lang == "zh-Hans" ? "本周" : "This Week" }
@@ -396,6 +396,20 @@ enum L10n {
         lang == "zh-Hans" ? "定投：\(ticker) +\(money(amount))" : "DCA: +\(money(amount)) to \(ticker)"
     }
     static var summary: String { lang == "zh-Hans" ? "总结" : "Summary" }
+
+    // Health briefing
+    static func bmiCategory(_ bmi: Double) -> String {
+        let zh = lang == "zh-Hans"
+        switch bmi {
+        case ..<18.5: return zh ? "（偏瘦）" : "(Underweight)"
+        case 18.5..<25: return zh ? "（正常）" : "(Normal)"
+        case 25..<30: return zh ? "（超重）" : "(Overweight)"
+        default: return zh ? "（肥胖）" : "(Obese)"
+        }
+    }
+    static var analysis: String { lang == "zh-Hans" ? "分析" : "Analysis" }
+    static var showMore: String { lang == "zh-Hans" ? "展开全文" : "Show more" }
+    static var showLess: String { lang == "zh-Hans" ? "收起" : "Show less" }
 
     // Misc
     static func openLocationIn(_ location: String) -> String {

@@ -1046,12 +1046,7 @@ struct TaskDetailView: View {
     }
 
     private func bmiCategory(_ bmi: Double) -> String {
-        switch bmi {
-        case ..<18.5: return "(Underweight)"
-        case 18.5..<25: return "(Normal)"
-        case 25..<30: return "(Overweight)"
-        default: return "(Obese)"
-        }
+        L10n.bmiCategory(bmi)
     }
 }
 
