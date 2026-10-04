@@ -8,6 +8,8 @@ enum L10n {
         UserDefaults.standard.string(forKey: "language") ?? "en"
     }
 
+    static var isChinese: Bool { lang == "zh-Hans" }
+
     // Tab Bar
     static var schedule: String { lang == "zh-Hans" ? "日程" : "Schedule" }
     static var vision: String { lang == "zh-Hans" ? "远景" : "Vision" }
@@ -66,7 +68,7 @@ enum L10n {
 
     // Clarify
     static var clarificationNeeded: String { lang == "zh-Hans" ? "需要进一步说明" : "Clarification Needed" }
-    static var ok: String { "OK" }
+    static var ok: String { lang == "zh-Hans" ? "好" : "OK" }
     static var provideDetails: String { lang == "zh-Hans" ? "请提供更多细节。" : "Please provide more details." }
 
     // Map
@@ -274,4 +276,79 @@ enum L10n {
     static var noDataThisWeek: String { lang == "zh-Hans" ? "本周暂无数据" : "No data this week" }
     static var calorieAI: String { lang == "zh-Hans" ? "AI 热量分析" : "AI Calorie Analysis" }
     static var analyzing: String { lang == "zh-Hans" ? "分析中…" : "Analyzing..." }
+
+    // Finance Analytics
+    static var saveHolding: String { lang == "zh-Hans" ? "保存持仓" : "Save Holding" }
+    static var addHoldingsForAnalytics: String { lang == "zh-Hans" ? "添加持仓后查看分析" : "Add holdings to see analytics" }
+    static var colTicker: String { lang == "zh-Hans" ? "代码" : "Ticker" }
+    static var colInvested: String { lang == "zh-Hans" ? "投入" : "Invested" }
+    static var colValue: String { lang == "zh-Hans" ? "市值" : "Value" }
+    static var colDayChange: String { lang == "zh-Hans" ? "日涨跌" : "Δ Day" }
+    static var colPnL: String { lang == "zh-Hans" ? "盈亏" : "PnL" }
+    static var colPnLPercent: String { lang == "zh-Hans" ? "盈亏%" : "PnL%" }
+    static var total: String { lang == "zh-Hans" ? "合计" : "TOTAL" }
+    static var quickExecute: String { lang == "zh-Hans" ? "快速执行" : "Quick Execute" }
+    static var financeAIUnavailable: String { lang == "zh-Hans" ? "AI 暂不可用，请用下方表单管理持仓。" : "AI unavailable — use the form below to manage holdings." }
+
+    // AI Coach
+    static var submitToAICoach: String { lang == "zh-Hans" ? "提交给 AI 教练" : "Submit to AI Coach" }
+    static var reflecting: String { lang == "zh-Hans" ? "思考中…" : "Reflecting..." }
+    static var feedbackFailed: String { lang == "zh-Hans" ? "获取反馈失败" : "Failed to get feedback" }
+
+    // Health Details
+    static func targetWeight(_ kg: Double) -> String {
+        String(format: lang == "zh-Hans" ? "目标：%.1f kg" : "Target: %.1f kg", kg)
+    }
+    static var atTargetWeight: String { lang == "zh-Hans" ? "已达到目标体重！" : "At target weight!" }
+    static var briefingUnavailable: String { lang == "zh-Hans" ? "简报暂不可用" : "Briefing unavailable" }
+    static var yearsOld: String { lang == "zh-Hans" ? "岁" : "years" }
+    static var weightKgField: String { lang == "zh-Hans" ? "体重 (kg)" : "Weight (kg)" }
+    static var heightCmField: String { lang == "zh-Hans" ? "身高 (cm)" : "Height (cm)" }
+    static var foodLogPlaceholder: String { lang == "zh-Hans" ? "例如：鸡肉饭（蛋白质 40g / 碳水 50g）" : "e.g. Chicken and rice (40g protein / 50g carbs)" }
+    static var fastStart: String { lang == "zh-Hans" ? "禁食开始" : "Fast start" }
+    static var fastEnd: String { lang == "zh-Hans" ? "禁食结束" : "Fast end" }
+
+    // Vision Details
+    static var aiCrossDomainSummary: String { lang == "zh-Hans" ? "AI 跨领域总结" : "AI Cross-Domain Summary" }
+    static var edit: String { lang == "zh-Hans" ? "编辑" : "Edit" }
+    static var selectPhotos: String { lang == "zh-Hans" ? "选择照片" : "Select Photos" }
+    static var yourVision: String { lang == "zh-Hans" ? "你的愿景" : "Your Vision" }
+
+    // Study Prompts (shown at random intervals during a focus session)
+    static var learningPrompts: [String] {
+        lang == "zh-Hans" ? [
+            "深呼吸。到目前为止，最关键的一个收获是什么？",
+            "把刚学到的内容讲给一个想象中的学生听。",
+            "你会问自己什么问题来检验是否真的理解了？",
+            "把这部分内容和你已经知道的东西联系起来。",
+            "如果只有 60 秒来讲清楚，你会怎么说？",
+            "目前学到的最出乎意料的一点是什么？",
+            "明天你会怎样用上这些知识？",
+            "停一下。你的理解里还有哪个缺口需要补上？"
+        ] : [
+            "Take a deep breath. What's the one key insight so far?",
+            "Explain what you just learned to an imaginary student.",
+            "What question would you ask to test your understanding?",
+            "Connect this to something you already know.",
+            "If you had to teach this in 60 seconds, what would you say?",
+            "What's the most surprising thing you've learned?",
+            "How would you apply this knowledge tomorrow?",
+            "Pause. What gap in your understanding needs filling?"
+        ]
+    }
+
+    static func taskTypeName(_ type: TaskType) -> String {
+        switch type {
+        case .study:   return lang == "zh-Hans" ? "学习" : "Study"
+        case .health:  return lang == "zh-Hans" ? "健康" : "Health"
+        case .finance: return lang == "zh-Hans" ? "理财" : "Finance"
+        case .vision:  return lang == "zh-Hans" ? "远景" : "Vision"
+        case .general: return lang == "zh-Hans" ? "日常" : "General"
+        }
+    }
+
+    // Misc
+    static func openLocationIn(_ location: String) -> String {
+        lang == "zh-Hans" ? "用以下地图打开「\(location)」：" : "Open \"\(location)\" in:"
+    }
 }

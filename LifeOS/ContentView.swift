@@ -136,6 +136,8 @@ struct ContentView: View {
 
 struct DrawerMenuView: View {
     @Binding var isPresented: Bool
+    // Observed so the menu re-renders when the language is switched from Settings
+    @AppStorage("language") private var language = "en"
 
     var body: some View {
         NavigationStack {

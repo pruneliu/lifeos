@@ -42,7 +42,7 @@ struct TaskCardView: View {
 
             Spacer()
 
-            Text(task.taskType.rawValue.capitalized)
+            Text(L10n.taskTypeName(task.taskType))
                 .font(.caption2)
                 .foregroundStyle(taskTypeColor.opacity(0.7))
                 .padding(.horizontal, 6)

@@ -63,7 +63,7 @@ struct FeedbackModalView: View {
                                     .controlSize(.small)
                                     .tint(.white)
                             }
-                            Text(isSubmitting ? "Reflecting..." : "Submit to AI Coach")
+                            Text(isSubmitting ? L10n.reflecting : L10n.submitToAICoach)
                                 .fontWeight(.semibold)
                         }
                         .frame(maxWidth: .infinity)
@@ -80,7 +80,7 @@ struct FeedbackModalView: View {
                             HStack {
                                 Image(systemName: "sparkle")
                                     .foregroundStyle(.indigo)
-                                Text("AI Coach")
+                                Text(L10n.aiCoach)
                                     .font(.headline)
                                     .foregroundStyle(.indigo)
                             }
@@ -107,7 +107,7 @@ struct FeedbackModalView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") { dismiss() }
+                    Button(L10n.close) { dismiss() }
                 }
             }
             .animation(.spring(response: 0.4, dampingFraction: 0.8), value: aiCoachResponse != nil)
@@ -128,7 +128,7 @@ struct FeedbackModalView: View {
                 )
                 aiCoachResponse = response
             } catch {
-                feedbackError = "Failed to get feedback: \(error.localizedDescription)"
+                feedbackError = "\(L10n.feedbackFailed): \(error.localizedDescription)"
             }
             isSubmitting = false
         }

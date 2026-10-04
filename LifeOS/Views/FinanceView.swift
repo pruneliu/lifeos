@@ -153,7 +153,7 @@ struct FinanceView: View {
                 }
             } catch {
                 await MainActor.run {
-                    chatMessage = "AI unavailable — use the form below to manage holdings."
+                    chatMessage = L10n.financeAIUnavailable
                 }
             }
             await MainActor.run {
@@ -403,7 +403,7 @@ struct FinanceView: View {
             Button {
                 upsertHoldingFromForm()
             } label: {
-                Text("Save Holding")
+                Text(L10n.saveHolding)
                     .fontWeight(.semibold)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 10)
@@ -453,7 +453,7 @@ struct FinanceView: View {
             if holdings.isEmpty {
                 HStack {
                     Spacer()
-                    Text("Add holdings to see analytics")
+                    Text(L10n.addHoldingsForAnalytics)
                         .font(.caption)
                         .foregroundStyle(.tertiary)
                     Spacer()
@@ -482,17 +482,17 @@ struct FinanceView: View {
 
     private var analyticsHeader: some View {
         HStack(spacing: 0) {
-            Text("Ticker")
+            Text(L10n.colTicker)
                 .frame(width: 55, alignment: .leading)
-            Text("Invested")
+            Text(L10n.colInvested)
                 .frame(maxWidth: .infinity, alignment: .trailing)
-            Text("Value")
+            Text(L10n.colValue)
                 .frame(maxWidth: .infinity, alignment: .trailing)
-            Text("Δ Day")
+            Text(L10n.colDayChange)
                 .frame(maxWidth: .infinity, alignment: .trailing)
-            Text("PnL")
+            Text(L10n.colPnL)
                 .frame(maxWidth: .infinity, alignment: .trailing)
-            Text("PnL%")
+            Text(L10n.colPnLPercent)
                 .frame(width: 48, alignment: .trailing)
         }
         .font(.caption2)
@@ -559,7 +559,7 @@ struct FinanceView: View {
 
         return VStack(spacing: 6) {
             HStack(spacing: 0) {
-                Text("TOTAL")
+                Text(L10n.total)
                     .font(.caption)
                     .fontWeight(.heavy)
                     .foregroundStyle(.primary)
@@ -732,7 +732,7 @@ struct FinanceView: View {
             // 1-click DCA buttons for each holding
             if !holdings.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Quick Execute")
+                    Text(L10n.quickExecute)
                         .font(.caption)
                         .foregroundStyle(.secondary)
 

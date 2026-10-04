@@ -76,7 +76,7 @@ struct ScheduleView: View {
             Button(L10n.appleMaps) { openAppleMaps(location: location) }
             Button(L10n.cancel, role: .cancel) {}
         } message: { location in
-            Text("Open \"\(location)\" in:")
+            Text(L10n.openLocationIn(location))
         }
         .sheet(item: $selectedTask) { task in
             TaskEditSheet(task: task)
@@ -664,7 +664,7 @@ struct TaskEditSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     HStack {
-                        Label(task.taskType.rawValue.capitalized, systemImage: taskTypeIcon)
+                        Label(L10n.taskTypeName(task.taskType), systemImage: taskTypeIcon)
                             .font(.caption)
                             .fontWeight(.semibold)
                             .foregroundStyle(taskTypeColor)

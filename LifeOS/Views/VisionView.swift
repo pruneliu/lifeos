@@ -137,7 +137,7 @@ struct VisionView: View {
             HStack {
                 Image(systemName: "sparkle")
                     .foregroundStyle(.indigo)
-                Text("AI Cross-Domain Summary")
+                Text(L10n.aiCrossDomainSummary)
                     .font(.headline)
                     .foregroundStyle(.indigo)
                 Spacer()
@@ -396,7 +396,7 @@ struct VisionView: View {
                     HStack(spacing: 4) {
                         Image(systemName: "plus.circle.fill")
                             .font(.title3)
-                        Text("Edit")
+                        Text(L10n.edit)
                             .font(.subheadline)
                             .fontWeight(.medium)
                     }
@@ -842,7 +842,7 @@ struct DreamEditorContent: View {
                 HStack {
                     Image(systemName: "photo.on.rectangle.angled")
                         .font(.title3)
-                    Text("Select Photos")
+                    Text(L10n.selectPhotos)
                         .font(.subheadline)
                         .fontWeight(.medium)
                 }
@@ -899,7 +899,7 @@ struct DreamEditorContent: View {
 
     private var textInputSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Your Vision")
+            Text(L10n.yourVision)
                 .font(.subheadline)
                 .fontWeight(.semibold)
                 .foregroundStyle(.secondary)

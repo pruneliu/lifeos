@@ -58,16 +58,7 @@ struct TaskDetailView: View {
     private let focusDuration: Int = 1500
     private let breakDuration: Int = 300
 
-    private let learningPrompts = [
-        "Take a deep breath. What's the one key insight so far?",
-        "Explain what you just learned to an imaginary student.",
-        "What question would you ask to test your understanding?",
-        "Connect this to something you already know.",
-        "If you had to teach this in 60 seconds, what would you say?",
-        "What's the most surprising thing you've learned?",
-        "How would you apply this knowledge tomorrow?",
-        "Pause. What gap in your understanding needs filling?"
-    ]
+    private var learningPrompts: [String] { L10n.learningPrompts }
 
     enum StudyMethod: String, CaseIterable {
         case pomodoro = "Pomodoro"
@@ -263,7 +254,7 @@ struct TaskDetailView: View {
     private var headerCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(task.taskType.rawValue.capitalized)
+                Text(L10n.taskTypeName(task.taskType))
                     .font(.caption)
                     .fontWeight(.semibold)
                     .foregroundStyle(taskTypeColor)
@@ -712,7 +703,7 @@ struct TaskDetailView: View {
 
                 HStack(spacing: 12) {
                     HStack {
-                        TextField("Weight (kg)", text: $weightText)
+                        TextField(L10n.weightKgField, text: $weightText)
                             .keyboardType(.decimalPad)
                         Text("kg").foregroundStyle(.secondary)
                     }
@@ -721,7 +712,7 @@ struct TaskDetailView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 12))
 
                     HStack {
-                        TextField("Height (cm)", text: $heightText)
+                        TextField(L10n.heightCmField, text: $heightText)
                             .keyboardType(.decimalPad)
                         Text("cm").foregroundStyle(.secondary)
                     }
@@ -752,10 +743,10 @@ struct TaskDetailView: View {
                 Text(L10n.dietWindow).font(.headline)
 
                 HStack {
-                    DatePicker("Fast start", selection: $fastStart, displayedComponents: .hourAndMinute)
+                    DatePicker(L10n.fastStart, selection: $fastStart, displayedComponents: .hourAndMinute)
                         .labelsHidden()
                     Text("→")
-                    DatePicker("Fast end", selection: $fastEnd, displayedComponents: .hourAndMinute)
+                    DatePicker(L10n.fastEnd, selection: $fastEnd, displayedComponents: .hourAndMinute)
                         .labelsHidden()
                 }
 
@@ -763,7 +754,7 @@ struct TaskDetailView: View {
                     .font(.headline)
                     .padding(.top, 4)
 
-                TextField("e.g. Chicken and rice (40g protein / 50g carbs)", text: $foodLog)
+                TextField(L10n.foodLogPlaceholder, text: $foodLog)
                     .textFieldStyle(.plain)
                     .padding()
                     .background(.ultraThinMaterial)
@@ -1011,7 +1002,7 @@ struct TaskDetailView: View {
                 aiCoachResponse = response
                 feedbackError = nil
             } catch {
-                feedbackError = "Failed to get feedback: \(error.localizedDescription)"
+                feedbackError = "\(L10n.feedbackFailed): \(error.localizedDescription)"
             }
             isSubmittingFeedback = false
         }

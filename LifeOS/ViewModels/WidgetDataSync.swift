@@ -101,16 +101,7 @@ final class FocusEngineManager {
     private weak var modelContext: ModelContext?
 
     // MARK: - Prompts
-    let learningPrompts = [
-        "Take a deep breath. What's the one key insight so far?",
-        "Explain what you just learned to an imaginary student.",
-        "What question would you ask to test your understanding?",
-        "Connect this to something you already know.",
-        "If you had to teach this in 60 seconds, what would you say?",
-        "What's the most surprising thing you've learned?",
-        "How would you apply this knowledge tomorrow?",
-        "Pause. What gap in your understanding needs filling?"
-    ]
+    var learningPrompts: [String] { L10n.learningPrompts }
 
     enum FocusMethod: String, CaseIterable {
         case pomodoro = "Pomodoro"

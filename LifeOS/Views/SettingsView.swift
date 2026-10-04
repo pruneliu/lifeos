@@ -88,7 +88,7 @@ struct SettingsView: View {
                 get: { exportError != nil },
                 set: { if !$0 { exportError = nil } }
             )) {
-                Button("OK") { exportError = nil }
+                Button(L10n.ok) { exportError = nil }
             } message: {
                 Text(exportError ?? "")
             }

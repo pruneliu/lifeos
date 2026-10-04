@@ -272,7 +272,7 @@ struct HealthView: View {
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
                     Spacer()
-                    Text("Target: \(String(format: "%.1f kg", targetWeightKg))")
+                    Text(L10n.targetWeight(targetWeightKg))
                         .font(.caption)
                         .fontWeight(.medium)
                         .foregroundStyle(.green)
@@ -370,7 +370,7 @@ struct HealthView: View {
             )
         } else {
             return AnyView(
-                Text("At target weight!")
+                Text(L10n.atTargetWeight)
                     .font(.caption)
                     .fontWeight(.medium)
                     .foregroundStyle(.green)
@@ -669,28 +669,32 @@ struct HealthView: View {
                 Spacer()
             }
 
-            // Emoji selector
-            HStack(spacing: 12) {
-                ForEach(MoodEntry.emojiScale, id: \.score) { item in
-                    Button {
-                        selectedMoodEmoji = item.emoji
-                        selectedMoodScore = item.score
-                    } label: {
-                        VStack(spacing: 2) {
-                            Text(item.emoji)
-                                .font(.system(size: 28))
-                            Circle()
-                                .fill(selectedMoodScore == item.score ? Color.pink : Color.clear)
-                                .frame(width: 4, height: 4)
+            // Emoji selector: the five moods share the row evenly, and the log button
+            // sits on its own line so it can never be squeezed into a vertical column.
+            VStack(spacing: 10) {
+                HStack(spacing: 4) {
+                    ForEach(MoodEntry.emojiScale, id: \.score) { item in
+                        Button {
+                            selectedMoodEmoji = item.emoji
+                            selectedMoodScore = item.score
+                        } label: {
+                            VStack(spacing: 2) {
+                                Text(item.emoji)
+                                    .font(.system(size: 28))
+                                Text(L10n.isChinese ? item.labelZh : item.labelEn)
+                                    .font(.caption2)
+                                    .foregroundStyle(selectedMoodScore == item.score ? .pink : .secondary)
+                                    .lineLimit(1)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
+                            .background(selectedMoodScore == item.score ? Color.pink.opacity(0.15) : Color.clear)
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
                         }
-                        .padding(.horizontal, 4)
-                        .padding(.vertical, 2)
-                        .background(selectedMoodScore == item.score ? Color.pink.opacity(0.15) : Color.clear)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
-                Spacer()
+
                 Button {
                     logMood()
                 } label: {
@@ -698,10 +702,10 @@ struct HealthView: View {
                         .font(.subheadline)
                         .fontWeight(.medium)
                         .foregroundStyle(.pink)
+                        .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
                 .tint(.pink)
-                .controlSize(.small)
             }
             .padding(12)
             .background(.ultraThinMaterial)
@@ -812,7 +816,7 @@ struct HealthView: View {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .font(.caption)
                         .foregroundStyle(.red)
-                    Text("Briefing unavailable")
+                    Text(L10n.briefingUnavailable)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -891,7 +895,7 @@ struct HealthView: View {
                             TextField(L10n.ageLabel, value: $age, format: .number)
                                 .keyboardType(.numberPad)
                                 .font(.body)
-                            Text("years")
+                            Text(L10n.yearsOld)
                                 .foregroundStyle(.secondary)
                         }
                         .padding(12)
