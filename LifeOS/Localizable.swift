@@ -411,6 +411,8 @@ enum L10n {
     static var showMore: String { lang == "zh-Hans" ? "展开全文" : "Show more" }
     static var showLess: String { lang == "zh-Hans" ? "收起" : "Show less" }
 
+    static var markComplete: String { lang == "zh-Hans" ? "标记完成" : "Mark complete" }
+
     // Misc
     static func openLocationIn(_ location: String) -> String {
         lang == "zh-Hans" ? "用以下地图打开「\(location)」：" : "Open \"\(location)\" in:"

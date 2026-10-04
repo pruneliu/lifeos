@@ -210,7 +210,7 @@ struct ScheduleView: View {
                     TextField(isChineseLocale ? "任务名称" : "Task Title", text: $manualTitle)
                     Picker(isChineseLocale ? "类型" : "Type", selection: $manualTaskType) {
                         ForEach(TaskType.allCases, id: \.self) { type in
-                            Text(type.rawValue.capitalized).tag(type)
+                            Text(L10n.taskTypeName(type)).tag(type)
                         }
                     }
                 }
@@ -642,6 +642,7 @@ struct TaskEditSheet: View {
     @State private var editedIsExactTime: Bool
     @State private var editedExactStart: Date
     @State private var editedExactEnd: Date
+    @State private var showFeedback = false
 
     // Pomodoro
     @State private var studyMethod: StudyMethod = .pomodoro
@@ -686,9 +687,32 @@ struct TaskEditSheet: View {
 
                         Spacer()
 
-                        Image(systemName: task.isCompleted ? "checkmark.circle.fill" : "circle")
-                            .foregroundStyle(task.isCompleted ? Color.green : Color(.tertiaryLabel))
-                            .font(.title3)
+                        // Completing a task opens the review so the AI coach can respond;
+                        // tapping the check mark of a completed task undoes it.
+                        Button {
+                            if task.isCompleted {
+                                task.isCompleted = false
+                                try? modelContext.save()
+                                if task.isExactTime, task.startTime > Date.now {
+                                    NotificationManager.shared.scheduleNotification(for: task)
+                                }
+                            } else {
+                                task.isCompleted = true
+                                try? modelContext.save()
+                                NotificationManager.shared.cancelNotification(for: task.id)
+                                showFeedback = true
+                            }
+                        } label: {
+                            Image(systemName: task.isCompleted ? "checkmark.circle.fill" : "circle")
+                                .foregroundStyle(task.isCompleted ? Color.green : Color(.tertiaryLabel))
+                                .font(.title3)
+                                .frame(minWidth: 44, minHeight: 44)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(L10n.markComplete)
+                        .sheet(isPresented: $showFeedback) {
+                            FeedbackModalView(task: task)
+                        }
                     }
 
                     VStack(alignment: .leading, spacing: 4) {
@@ -995,6 +1019,8 @@ struct PendingReviewSheet: View {
     @State private var newTargetDate: Date
     @State private var isEasyStarting = false
     @State private var isRescheduling = false
+    @State private var aiCoachResponse: String?
+    @State private var feedbackError: String?
 
     init(task: LifeTask, onDismiss: @escaping () -> Void) {
         self.task = task
@@ -1004,119 +1030,164 @@ struct PendingReviewSheet: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 24) {
-                    Image(systemName: "hourglass")
-                        .font(.system(size: 48))
-                        .foregroundStyle(.orange)
-                        .padding(.top, 20)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: 24) {
+                        Image(systemName: "hourglass")
+                            .font(.system(size: 48))
+                            .foregroundStyle(.orange)
+                            .padding(.top, 20)
 
-                    Text(task.title)
-                        .font(.title2)
-                        .fontWeight(.bold)
-                        .multilineTextAlignment(.center)
+                        Text(task.title)
+                            .font(.title2)
+                            .fontWeight(.bold)
+                            .multilineTextAlignment(.center)
 
-                    Text(L10n.reviewScheduledPrompt(task.timeDisplay))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-
-                    VStack(spacing: 8) {
-                        HStack {
-                            Text(L10n.completionRateLabel)
-                                .font(.subheadline)
-                            Spacer()
-                            Text("\(Int(completionRate))%")
-                                .fontWeight(.semibold)
-                                .monospacedDigit()
-                        }
-                        Slider(value: $completionRate, in: 0...100, step: 5)
-                            .tint(completionRate > 50 ? .green : .orange)
-                    }
-                    .padding()
-                    .background(Color(UIColor.secondarySystemGroupedBackground))
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(L10n.thoughtsExcuses)
+                        Text(L10n.reviewScheduledPrompt(task.timeDisplay))
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                        TextField(L10n.howDidItGo, text: $excuseNote, axis: .vertical)
-                            .textFieldStyle(.plain)
-                            .padding()
-                            .background(.ultraThinMaterial)
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
-                            .lineLimit(2...4)
-                    }
-
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text(L10n.reschedule)
-                            .font(.subheadline)
-                            .fontWeight(.semibold)
-                            .foregroundStyle(.secondary)
-
-                        DatePicker(L10n.newDate, selection: $newTargetDate, displayedComponents: .date)
-                            .datePickerStyle(.compact)
-
-                        Button {
-                            isRescheduling = true
-                            task.targetDate = Calendar.current.startOfDay(for: newTargetDate)
-                            try? modelContext.save()
-                            onDismiss()
-                        } label: {
-                            Text(L10n.rescheduleTask)
-                                .fontWeight(.semibold)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 10)
-                        }
-                        .buttonStyle(.bordered)
-                        .tint(.blue)
-                    }
-                    .padding()
-                    .background(Color(UIColor.secondarySystemGroupedBackground))
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-
-                    VStack(spacing: 10) {
-                        Text(L10n.tryEasyStart)
-                            .font(.caption)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
 
+                        VStack(spacing: 8) {
+                            HStack {
+                                Text(L10n.completionRateLabel)
+                                    .font(.subheadline)
+                                Spacer()
+                                Text("\(Int(completionRate))%")
+                                    .fontWeight(.semibold)
+                                    .monospacedDigit()
+                            }
+                            Slider(value: $completionRate, in: 0...100, step: 5)
+                                .tint(completionRate > 50 ? .green : .orange)
+                        }
+                        .padding()
+                        .background(Color(UIColor.secondarySystemGroupedBackground))
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(L10n.thoughtsExcuses)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                            TextField(L10n.howDidItGo, text: $excuseNote, axis: .vertical)
+                                .textFieldStyle(.plain)
+                                .padding()
+                                .background(.ultraThinMaterial)
+                                .clipShape(RoundedRectangle(cornerRadius: 12))
+                                .lineLimit(2...4)
+                        }
+
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(L10n.reschedule)
+                                .font(.subheadline)
+                                .fontWeight(.semibold)
+                                .foregroundStyle(.secondary)
+
+                            DatePicker(L10n.newDate, selection: $newTargetDate, displayedComponents: .date)
+                                .datePickerStyle(.compact)
+
+                            Button {
+                                isRescheduling = true
+                                task.targetDate = Calendar.current.startOfDay(for: newTargetDate)
+                                try? modelContext.save()
+                                onDismiss()
+                            } label: {
+                                Text(L10n.rescheduleTask)
+                                    .fontWeight(.semibold)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 10)
+                            }
+                            .buttonStyle(.bordered)
+                            .tint(.blue)
+                        }
+                        .padding()
+                        .background(Color(UIColor.secondarySystemGroupedBackground))
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+                        VStack(spacing: 10) {
+                            Text(L10n.tryEasyStart)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+
+                            Button {
+                                isEasyStarting = true
+                                Task {
+                                    do {
+                                        let steps = try await AIManager().microStepBreakdown(task: task)
+                                        await MainActor.run {
+                                            for step in steps {
+                                                let microTask = LifeTask(
+                                                    title: step,
+                                                    startTime: task.startTime,
+                                                    targetDate: task.targetDate,
+                                                    timeDisplay: task.timeDisplay,
+                                                    taskType: task.taskType
+                                                )
+                                                modelContext.insert(microTask)
+                                            }
+                                            try? modelContext.save()
+                                            isEasyStarting = false
+                                            onDismiss()
+                                        }
+                                    } catch {
+                                        await MainActor.run {
+                                            isEasyStarting = false
+                                        }
+                                    }
+                                }
+                            } label: {
+                                HStack(spacing: 8) {
+                                    if isEasyStarting {
+                                        ProgressView()
+                                            .controlSize(.small)
+                                            .tint(.white)
+                                    }
+                                    Image(systemName: "sparkles")
+                                    Text(isEasyStarting ? L10n.breakingDown : L10n.easyStart)
+                                        .fontWeight(.semibold)
+                                }
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 14)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(.indigo)
+                            .disabled(isEasyStarting)
+                        }
+
                         Button {
-                            isEasyStarting = true
+                            isSubmitting = true
+                            feedbackError = nil
+                            task.isCompleted = true
+                            try? modelContext.save()
+                            NotificationManager.shared.cancelNotification(for: task.id)
                             Task {
                                 do {
-                                    let steps = try await AIManager().microStepBreakdown(task: task)
+                                    let response = try await AIManager().getFeedback(
+                                        task: task,
+                                        completion: completionRate,
+                                        note: excuseNote
+                                    )
                                     await MainActor.run {
-                                        for step in steps {
-                                            let microTask = LifeTask(
-                                                title: step,
-                                                startTime: task.startTime,
-                                                targetDate: task.targetDate,
-                                                timeDisplay: task.timeDisplay,
-                                                taskType: task.taskType
-                                            )
-                                            modelContext.insert(microTask)
+                                        withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
+                                            aiCoachResponse = response
                                         }
-                                        try? modelContext.save()
-                                        isEasyStarting = false
-                                        onDismiss()
+                                        isSubmitting = false
                                     }
                                 } catch {
                                     await MainActor.run {
-                                        isEasyStarting = false
+                                        feedbackError = "\(L10n.feedbackFailed): \(error.localizedDescription)"
+                                        isSubmitting = false
                                     }
                                 }
                             }
                         } label: {
                             HStack(spacing: 8) {
-                                if isEasyStarting {
+                                if isSubmitting {
                                     ProgressView()
                                         .controlSize(.small)
                                         .tint(.white)
                                 }
-                                Image(systemName: "sparkles")
-                                Text(isEasyStarting ? L10n.breakingDown : L10n.easyStart)
+                                Text(L10n.submitToAI)
                                     .fontWeight(.semibold)
                             }
                             .frame(maxWidth: .infinity)
@@ -1124,39 +1195,50 @@ struct PendingReviewSheet: View {
                         }
                         .buttonStyle(.borderedProminent)
                         .tint(.indigo)
-                        .disabled(isEasyStarting)
-                    }
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                        .disabled(isSubmitting || aiCoachResponse != nil)
 
-                    Button {
-                        isSubmitting = true
-                        task.isCompleted = true
-                        try? modelContext.save()
-                        onDismiss()
-                    } label: {
-                        HStack(spacing: 8) {
-                            if isSubmitting {
-                                ProgressView()
-                                    .controlSize(.small)
-                                    .tint(.white)
+                        if let response = aiCoachResponse {
+                            VStack(alignment: .leading, spacing: 10) {
+                                HStack {
+                                    Image(systemName: "sparkle")
+                                        .foregroundStyle(.indigo)
+                                    Text(L10n.aiCoach)
+                                        .font(.headline)
+                                        .foregroundStyle(.indigo)
+                                }
+                                Text(response)
+                                    .font(.body)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
-                            Text(L10n.submitToAI)
-                                .fontWeight(.semibold)
+                            .padding()
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(.ultraThinMaterial)
+                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .transition(.scale.combined(with: .opacity))
+                            .id("coachResponse")
                         }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.indigo)
-                    .clipShape(RoundedRectangle(cornerRadius: 14))
 
-                    Button(L10n.close) {
-                        onDismiss()
+                        if let error = feedbackError {
+                            Text(error)
+                                .font(.caption)
+                                .foregroundStyle(.red)
+                        }
+
+                        Button(L10n.close) {
+                            onDismiss()
+                        }
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                     }
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 30)
                 }
-                .padding(.horizontal, 24)
-                .padding(.bottom, 30)
+                // The coach's reply renders below the fold; bring it into view when it arrives.
+                .onChange(of: aiCoachResponse) { _, response in
+                    guard response != nil else { return }
+                    withAnimation { proxy.scrollTo("coachResponse", anchor: .bottom) }
+                }
             }
             .navigationTitle(L10n.taskReview)
             .navigationBarTitleDisplayMode(.inline)

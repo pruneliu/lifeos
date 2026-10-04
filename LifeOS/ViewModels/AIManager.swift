@@ -543,6 +543,7 @@ JSON STRUCTURE (MUST be a valid JSON object with an "actions" array — no other
 
         let feedbackPrompt = """
 You are an empathetic, pragmatic Life Coach. The user completed a task at \(Int(completion))%. Note: \(note). If completion is low, be highly comforting, tell them 'intermittent consistency is still long-termism', and suggest reducing the workload to a microscopic step next time. If high, be encouraging. Do not use grand narratives. Output ONLY a short, warm, 2-3 sentence response.
+Reply in \(L10n.isChinese ? "Simplified Chinese" : "English").
 """
 
         let userMessage = """
