@@ -273,7 +273,7 @@ struct HealthView: View {
                 .frame(height: 12)
 
                 HStack {
-                    Text(String(format: "%.1f kg", 0.0))
+                    Text(String(format: "%.0f kg", weightScale.lowerBound))
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
                     Spacer()
@@ -291,8 +291,7 @@ struct HealthView: View {
                         .foregroundStyle(.secondary)
                     Spacer()
                     Button {
-                        let raw = yesterdayDelta - 0.1
-                        yesterdayDelta = (raw * 10).rounded() / 10
+                        adjustYesterdayDelta(by: -0.1)
                     } label: {
                         Image(systemName: "minus.circle.fill")
                             .font(.title3)
@@ -307,8 +306,7 @@ struct HealthView: View {
                         .frame(minWidth: 56)
                         .multilineTextAlignment(.center)
                     Button {
-                        let raw = yesterdayDelta + 0.1
-                        yesterdayDelta = (raw * 10).rounded() / 10
+                        adjustYesterdayDelta(by: 0.1)
                     } label: {
                         Image(systemName: "plus.circle.fill")
                             .font(.title3)
@@ -319,13 +317,6 @@ struct HealthView: View {
                         .font(.caption)
                         .foregroundStyle(.tertiary)
                         .padding(.leading, 2)
-                }
-                .onChange(of: yesterdayDelta) { oldDelta, newDelta in
-                    if abs(newDelta - oldDelta) > 0.001 {
-                        let rawWeight = weightKg - oldDelta + newDelta
-                        weightKg = (rawWeight * 10).rounded() / 10
-                    }
-                    debouncedSave()
                 }
             }
 
@@ -1003,21 +994,40 @@ struct HealthView: View {
         L10n.bmiCategory(bmi)
     }
 
+    /// Applies a +/- tap to yesterday's delta and shifts the weight by the same step.
+    /// This used to live in onChange(of: yesterdayDelta), which also fired when
+    /// loadData() restored the saved delta, adding it to the weight again on every launch.
+    private func adjustYesterdayDelta(by step: Double) {
+        let newDelta = ((yesterdayDelta + step) * 10).rounded() / 10
+        weightKg = ((weightKg - yesterdayDelta + newDelta) * 10).rounded() / 10
+        yesterdayDelta = newDelta
+        debouncedSave()
+    }
+
     // MARK: Weight Progress Helpers
+
+    /// Gauge scale spanning 5 kg either side of the current and target weight.
+    /// Starting the scale at 0 kg pushed both markers to the far right and
+    /// labelled the left end with a meaningless "0.0 kg".
+    private var weightScale: ClosedRange<Double> {
+        let low = max((min(weightKg, targetWeightKg) - 5).rounded(.down), 0)
+        let high = (max(weightKg, targetWeightKg) + 5).rounded(.up)
+        return low...max(high, low + 1)
+    }
+
+    private func scalePosition(_ kg: Double) -> Double {
+        let scale = weightScale
+        return min(max((kg - scale.lowerBound) / (scale.upperBound - scale.lowerBound), 0.01), 1.0)
+    }
 
     private var weightProgressFraction: Double {
         guard targetWeightKg > 0 else { return 0 }
-        let maxWeight = max(weightKg, targetWeightKg) * 1.15
-        guard maxWeight > 0 else { return 0 }
-        let fraction = weightKg / maxWeight
-        return min(max(fraction, 0.01), 1.0)
+        return scalePosition(weightKg)
     }
 
     private var targetProgressPosition: CGFloat {
         guard targetWeightKg > 0 else { return 0 }
-        let maxWeight = max(weightKg, targetWeightKg) * 1.15
-        guard maxWeight > 0 else { return 0 }
-        return CGFloat(min(max(targetWeightKg / maxWeight, 0.01), 1.0))
+        return CGFloat(scalePosition(targetWeightKg))
     }
 
     private var weightGradientColors: [Color] {
