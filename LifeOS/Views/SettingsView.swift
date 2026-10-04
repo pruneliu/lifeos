@@ -230,14 +230,17 @@ struct SettingsView: View {
                 for item in allTransactions { modelContext.delete(item) }
             }
 
-            // Insert imported data
-            LifeOSExporter.importFromExport(export, context: modelContext)
+            // Insert imported data (merge skips anything that is already here)
+            let inserted = try LifeOSExporter.importFromExport(
+                export,
+                context: modelContext,
+                skipExisting: strategy == .merge
+            )
             try modelContext.save()
 
-            let count = export.tasks.count + export.holdings.count + export.focusSessions.count
             importMessage = language == "zh-Hans"
-                ? "已导入 \(count) 条记录"
-                : "Imported \(count) records"
+                ? "已导入 \(inserted) 条新记录"
+                : "Imported \(inserted) new records"
         } catch {
             importMessage = (language == "zh-Hans" ? "导入失败: " : "Import failed: ") + error.localizedDescription
         }
@@ -289,11 +292,45 @@ private enum LifeOSExporter {
         return url
     }
 
-    static func importFromExport(_ export: LifeOSExport, context: ModelContext) {
+    /// Inserts the exported records and returns how many were added.
+    /// Records keep their original ids. With `skipExisting` (smart merge), records whose
+    /// id is already in the store are skipped, and the single-instance profile and
+    /// finance settings are only imported when none exist yet. Previously every
+    /// record was re-inserted with a new id, so importing an export duplicated it all.
+    @discardableResult
+    static func importFromExport(_ export: LifeOSExport, context: ModelContext, skipExisting: Bool) throws -> Int {
+        func existingIDs<T: PersistentModel>(_ type: T.Type, _ id: (T) -> UUID) throws -> Set<UUID> {
+            guard skipExisting else { return [] }
+            return Set(try context.fetch(FetchDescriptor<T>()).map(id))
+        }
+        let taskIDs = try existingIDs(LifeTask.self) { $0.id }
+        let goalIDs = try existingIDs(PeriodGoal.self) { $0.id }
+        let sessionIDs = try existingIDs(FocusSession.self) { $0.id }
+        let holdingIDs = try existingIDs(Holding.self) { $0.id }
+        let dietIDs = try existingIDs(DietEntry.self) { $0.id }
+        let sleepIDs = try existingIDs(SleepEntry.self) { $0.id }
+        let moodIDs = try existingIDs(MoodEntry.self) { $0.id }
+        let transactionIDs = try existingIDs(TransactionRecord.self) { $0.id }
+        var hasProfile = false
+        var hasFinance = false
+        if skipExisting {
+            hasProfile = try context.fetchCount(FetchDescriptor<UserProfile>()) > 0
+            hasFinance = try context.fetchCount(FetchDescriptor<FinanceData>()) > 0
+        }
+
+        /// The record's original id, or nil when merging and it is already present.
+        func newID(_ idString: String, _ existing: Set<UUID>) -> UUID? {
+            let id = UUID(uuidString: idString) ?? UUID()
+            return existing.contains(id) ? nil : id
+        }
+        let iso = ISO8601DateFormatter()
+        var inserted = 0
+
         for t in export.tasks {
+            guard let id = newID(t.id, taskIDs) else { continue }
             let task = LifeTask(
                 title: t.title,
-                targetDate: ISO8601DateFormatter().date(from: t.targetDate) ?? Date(),
+                targetDate: iso.date(from: t.targetDate) ?? Date(),
                 timeDisplay: t.timeDisplay,
                 location: t.location,
                 notes: t.notes,
@@ -302,28 +339,47 @@ private enum LifeOSExporter {
                 isExactTime: t.isExactTime,
                 pomodoroSets: t.pomodoroSets
             )
+            task.id = id
+            // Older exports have no times; keep the initializer's defaults for those.
+            if let start = t.startTime.flatMap(iso.date(from:)) { task.startTime = start }
+            task.endTime = t.endTime.flatMap(iso.date(from:))
+            task.exactStartTime = t.exactStartTime.flatMap(iso.date(from:))
+            task.exactEndTime = t.exactEndTime.flatMap(iso.date(from:))
             context.insert(task)
+            inserted += 1
         }
         for g in export.goals {
+            guard let id = newID(g.id, goalIDs) else { continue }
             let goal = PeriodGoal(type: g.type, content: g.content)
+            goal.id = id
             context.insert(goal)
+            inserted += 1
         }
-        for p in export.profiles {
-            let profile = UserProfile(
-                heightCm: p.heightCm,
-                weightKg: p.weightKg,
-                targetWeightKg: p.targetWeightKg,
-                age: p.age,
-                gender: p.gender
-            )
-            profile.yesterdayWeightDelta = p.yesterdayWeightDelta
-            context.insert(profile)
+        if !hasProfile {
+            for p in export.profiles {
+                let profile = UserProfile(
+                    heightCm: p.heightCm,
+                    weightKg: p.weightKg,
+                    targetWeightKg: p.targetWeightKg,
+                    age: p.age,
+                    gender: p.gender
+                )
+                profile.id = UUID(uuidString: p.id) ?? UUID()
+                profile.yesterdayWeightDelta = p.yesterdayWeightDelta
+                context.insert(profile)
+                inserted += 1
+            }
         }
-        for f in export.financeData {
-            let fd = FinanceData(dailyDCAAmount: f.dailyDCAAmount)
-            context.insert(fd)
+        if !hasFinance {
+            for f in export.financeData {
+                let fd = FinanceData(dailyDCAAmount: f.dailyDCAAmount)
+                fd.id = UUID(uuidString: f.id) ?? UUID()
+                context.insert(fd)
+                inserted += 1
+            }
         }
         for s in export.focusSessions {
+            guard let id = newID(s.id, sessionIDs) else { continue }
             let session = FocusSession(
                 date: ISO8601DateFormatter().date(from: s.date) ?? Date(),
                 durationSeconds: s.durationSeconds,
@@ -332,9 +388,12 @@ private enum LifeOSExporter {
                 totalSets: s.totalSets,
                 studyContent: s.studyContent
             )
+            session.id = id
             context.insert(session)
+            inserted += 1
         }
         for h in export.holdings {
+            guard let id = newID(h.id, holdingIDs) else { continue }
             let holding = Holding(
                 ticker: h.ticker,
                 name: h.name,
@@ -344,41 +403,56 @@ private enum LifeOSExporter {
                 previousClose: h.previousClose,
                 sharesOwned: h.sharesOwned
             )
+            holding.id = id
             context.insert(holding)
+            inserted += 1
         }
         for d in export.dietEntries {
+            guard let id = newID(d.id, dietIDs) else { continue }
             let entry = DietEntry(
                 date: ISO8601DateFormatter().date(from: d.date) ?? Date(),
                 mealText: d.mealText,
                 estimatedCalories: d.estimatedCalories
             )
+            entry.id = id
             context.insert(entry)
+            inserted += 1
         }
         for s in export.sleepEntries {
+            guard let id = newID(s.id, sleepIDs) else { continue }
             let entry = SleepEntry(
                 date: ISO8601DateFormatter().date(from: s.date) ?? Date(),
                 hoursSlept: s.hoursSlept,
                 qualityComment: s.qualityComment
             )
+            entry.id = id
             context.insert(entry)
+            inserted += 1
         }
         for m in export.moodEntries {
+            guard let id = newID(m.id, moodIDs) else { continue }
             let entry = MoodEntry(
                 date: ISO8601DateFormatter().date(from: m.date) ?? Date(),
                 emoji: m.emoji,
                 score: m.score
             )
+            entry.id = id
             context.insert(entry)
+            inserted += 1
         }
         for t in export.transactions {
+            guard let id = newID(t.id, transactionIDs) else { continue }
             let record = TransactionRecord(
                 date: ISO8601DateFormatter().date(from: t.date) ?? Date(),
                 ticker: t.ticker,
                 action: t.action,
                 detail: t.detail
             )
+            record.id = id
             context.insert(record)
+            inserted += 1
         }
+        return inserted
     }
 }
 
@@ -409,6 +483,10 @@ private struct ExportedTask: Codable {
     let notes: String?
     let isExactTime: Bool
     let pomodoroSets: Int
+    var startTime: String?
+    var endTime: String?
+    var exactStartTime: String?
+    var exactEndTime: String?
 
     init(_ task: LifeTask) {
         self.id = task.id.uuidString
@@ -421,6 +499,11 @@ private struct ExportedTask: Codable {
         self.notes = task.notes
         self.isExactTime = task.isExactTime
         self.pomodoroSets = task.pomodoroSets
+        let iso = ISO8601DateFormatter()
+        self.startTime = iso.string(from: task.startTime)
+        self.endTime = task.endTime.map(iso.string(from:))
+        self.exactStartTime = task.exactStartTime.map(iso.string(from:))
+        self.exactEndTime = task.exactEndTime.map(iso.string(from:))
     }
 }
 
