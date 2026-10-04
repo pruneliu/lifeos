@@ -128,35 +128,35 @@ final class IntentRouter {
             let invested = result.amountInvested ?? 0
             let value = result.currentValue ?? invested
             upsertHolding(ticker: ticker, name: name, amountInvested: invested, currentValue: value, holdings: holdings, modelContext: modelContext)
-            logTransaction(ticker: ticker, action: "add", detail: "+$\(String(format: "%.0f", invested)) (Finance tab)", modelContext: modelContext)
-            return "Added \(ticker) (\(name)) — $\(String(format: "%.0f", invested))"
+            logTransaction(ticker: ticker, action: "add", detail: "+$\(String(format: "%.0f", invested))\(L10n.viaFinanceTab)", modelContext: modelContext)
+            return L10n.holdingAdded(ticker, name, invested)
 
         case "update":
             guard let ticker = result.ticker?.uppercased(),
                   let existing = holdings.first(where: { $0.ticker.uppercased() == ticker }),
                   let newPrice = result.currentValue else {
-                return "Holding not found. Check the ticker symbol."
+                return L10n.holdingNotFoundCheckTicker
             }
             existing.updateDailyPrice(to: newPrice)
             try? modelContext.save()
-            logTransaction(ticker: ticker, action: "update", detail: "Price → $\(String(format: "%.2f", newPrice)) (Finance tab)", modelContext: modelContext)
-            return "Updated \(ticker) to $\(String(format: "%.2f", newPrice))"
+            logTransaction(ticker: ticker, action: "update", detail: L10n.priceChangedTo(newPrice) + L10n.viaFinanceTab, modelContext: modelContext)
+            return L10n.holdingUpdated(ticker, newPrice)
 
         case "delete":
             guard let ticker = result.ticker?.uppercased(),
                   let existing = holdings.first(where: { $0.ticker.uppercased() == ticker }) else {
-                return "Holding not found."
+                return L10n.holdingNotFound
             }
             modelContext.delete(existing)
             try? modelContext.save()
-            logTransaction(ticker: ticker, action: "delete", detail: "Position closed (Finance tab)", modelContext: modelContext)
-            return "Removed \(ticker)"
+            logTransaction(ticker: ticker, action: "delete", detail: L10n.positionClosed + L10n.viaFinanceTab, modelContext: modelContext)
+            return L10n.holdingRemoved(ticker)
 
         case "chat":
-            return result.message ?? "How can I help with your portfolio?"
+            return result.message ?? L10n.financeHelp
 
         default:
-            return result.message ?? "I didn't understand that command."
+            return result.message ?? L10n.commandNotUnderstood
         }
     }
 
@@ -169,7 +169,7 @@ final class IntentRouter {
         let descriptor = FetchDescriptor<UserProfile>()
         guard let profiles = try? modelContext.fetch(descriptor),
               let profile = profiles.first else {
-            return "No health profile found. Set up your profile in the Health tab first."
+            return L10n.noHealthProfile
         }
 
         switch data.action {
@@ -177,7 +177,7 @@ final class IntentRouter {
             guard let rawWeight = data.weightKg,
                   !rawWeight.isNaN, !rawWeight.isInfinite,
                   rawWeight >= 20, rawWeight <= 500 else {
-                return "Invalid weight value. Must be between 20-500 kg."
+                return L10n.invalidWeight
             }
             let newWeight = (rawWeight * 10).rounded() / 10
             let oldWeight = profile.weightKg
@@ -185,28 +185,26 @@ final class IntentRouter {
             profile.weightKg = newWeight
             profile.yesterdayWeightDelta = weightDelta
             try? modelContext.save()
-            let direction = weightDelta < 0 ? "lost" : (weightDelta > 0 ? "gained" : "maintained")
-            return "Weight updated: \(String(format: "%.1f", abs(weightDelta))) kg \(direction). Current: \(String(format: "%.1f", profile.weightKg)) kg."
+            return L10n.weightUpdated(delta: weightDelta, current: profile.weightKg)
 
         case "update_delta":
             guard let rawDelta = data.deltaKg,
                   !rawDelta.isNaN, !rawDelta.isInfinite,
                   abs(rawDelta) <= 50 else {
-                return "Invalid delta value. Must be between -50 and +50 kg."
+                return L10n.invalidDelta
             }
             let clamped = (rawDelta * 10).rounded() / 10
             let newWeight = ((profile.weightKg + clamped) * 10).rounded() / 10
             guard newWeight >= 20, newWeight <= 500 else {
-                return "That would put weight outside the valid range (20-500 kg)."
+                return L10n.deltaOutOfRange
             }
             profile.yesterdayWeightDelta = clamped
             profile.weightKg = newWeight
             try? modelContext.save()
-            let direction = clamped < 0 ? "lost" : (clamped > 0 ? "gained" : "maintained")
-            return "Delta recorded: \(String(format: "%+.1f", clamped)) kg (\(direction)). New weight: \(String(format: "%.1f", profile.weightKg)) kg."
+            return L10n.deltaRecorded(clamped, newWeight: profile.weightKg)
 
         case "chat":
-            return data.message ?? "How can I help with your health?"
+            return data.message ?? L10n.healthHelp
 
         default:
             return nil
@@ -225,8 +223,8 @@ final class IntentRouter {
             let invested = data.amountInvested ?? 0
             let value = data.currentValue ?? invested
             upsertHolding(ticker: ticker, name: name, amountInvested: invested, currentValue: value, holdings: holdings, modelContext: modelContext)
-            logTransaction(ticker: ticker, action: "add", detail: "+$\(String(format: "%.0f", invested)) (AI command)", modelContext: modelContext)
-            return "Added \(ticker) to portfolio"
+            logTransaction(ticker: ticker, action: "add", detail: "+$\(String(format: "%.0f", invested))\(L10n.viaAICommand)", modelContext: modelContext)
+            return L10n.addedToPortfolio(ticker)
 
         case "update":
             guard let ticker = data.ticker?.uppercased(),
@@ -234,16 +232,16 @@ final class IntentRouter {
                   let newPrice = data.currentValue else { return nil }
             existing.updateDailyPrice(to: newPrice)
             try? modelContext.save()
-            logTransaction(ticker: ticker, action: "update", detail: "Price → $\(String(format: "%.2f", newPrice)) (AI command)", modelContext: modelContext)
-            return "Updated \(ticker) → $\(String(format: "%.2f", newPrice))"
+            logTransaction(ticker: ticker, action: "update", detail: L10n.priceChangedTo(newPrice) + L10n.viaAICommand, modelContext: modelContext)
+            return L10n.holdingUpdated(ticker, newPrice)
 
         case "delete":
             guard let ticker = data.ticker?.uppercased(),
                   let existing = holdings.first(where: { $0.ticker.uppercased() == ticker }) else { return nil }
             modelContext.delete(existing)
             try? modelContext.save()
-            logTransaction(ticker: ticker, action: "delete", detail: "Position closed (AI command)", modelContext: modelContext)
-            return "Removed \(ticker)"
+            logTransaction(ticker: ticker, action: "delete", detail: L10n.positionClosed + L10n.viaAICommand, modelContext: modelContext)
+            return L10n.holdingRemoved(ticker)
 
         case "chat":
             return data.message

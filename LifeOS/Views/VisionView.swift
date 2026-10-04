@@ -801,7 +801,7 @@ struct VisionView: View {
             sections.append((title: currentTitle, content: currentContent.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)))
         }
         if sections.isEmpty {
-            sections.append((title: "Summary", content: text))
+            sections.append((title: L10n.summary, content: text))
         }
         return sections
     }

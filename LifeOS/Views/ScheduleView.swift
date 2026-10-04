@@ -58,6 +58,7 @@ struct ScheduleView: View {
                     emptyState
                 } else {
                     timelineList
+                        .scrollDismissesKeyboard(.interactively)
                 }
             }
             .background(Color(UIColor.systemGroupedBackground))
@@ -129,7 +130,16 @@ struct ScheduleView: View {
                 .font(.body)
                 .focused($isInputFocused)
                 .lineLimit(1...5)
+                .submitLabel(.send)
                 .onSubmit(submitTask)
+                .onChange(of: inputText) { _, newValue in
+                    // A vertical TextField inserts "\n" on Return instead of calling onSubmit,
+                    // so a trailing newline means the user pressed Send on the keyboard.
+                    if newValue.hasSuffix("\n") {
+                        inputText = String(newValue.dropLast())
+                        submitTask()
+                    }
+                }
 
             Button(action: submitTask) {
                 Image(systemName: "arrow.up.circle.fill")
@@ -240,6 +250,7 @@ struct ScheduleView: View {
         let text = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
 
+        isInputFocused = false
         isLoading = true
 
         Task {
@@ -706,8 +717,7 @@ struct TaskEditSheet: View {
                                     Spacer()
                                     DatePicker("", selection: $editedExactStart, displayedComponents: .hourAndMinute)
                                         .labelsHidden()
-                                        .datePickerStyle(.wheel)
-                                        .frame(height: 120)
+                                        .datePickerStyle(.compact)
                                 }
                                 HStack {
                                     Text(L10n.timeEnd)
@@ -716,8 +726,7 @@ struct TaskEditSheet: View {
                                     Spacer()
                                     DatePicker("", selection: $editedExactEnd, displayedComponents: .hourAndMinute)
                                         .labelsHidden()
-                                        .datePickerStyle(.wheel)
-                                        .frame(height: 120)
+                                        .datePickerStyle(.compact)
                                 }
                             }
                         } else {

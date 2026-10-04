@@ -782,7 +782,7 @@ struct FinanceView: View {
 
         logTransaction(ticker: holding.ticker, action: "add", detail: "DCA +$\(String(format: "%.0f", amount))")
 
-        chatMessage = "DCA: +$\(String(format: "%.0f", amount)) to \(holding.ticker.uppercased())"
+        chatMessage = L10n.dcaAdded(amount, holding.ticker.uppercased())
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
             withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
                 if chatMessage?.hasPrefix("DCA:") == true { chatMessage = nil }
@@ -822,7 +822,7 @@ struct FinanceView: View {
                 modelContext.insert(holding)
                 try? modelContext.save()
             }
-            logTransaction(ticker: ticker, action: "add", detail: "New position: $\(String(format: "%.0f", amountInvested)) @ $\(String(format: "%.2f", price))")
+            logTransaction(ticker: ticker, action: "add", detail: L10n.newPosition(amountInvested, at: price))
         }
     }
 

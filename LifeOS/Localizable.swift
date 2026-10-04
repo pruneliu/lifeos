@@ -347,6 +347,56 @@ enum L10n {
         }
     }
 
+    // Assistant replies (finance / health commands)
+    private static func money(_ v: Double, _ fmt: String = "%.0f") -> String { "$" + String(format: fmt, v) }
+    static func holdingAdded(_ ticker: String, _ name: String, _ invested: Double) -> String {
+        lang == "zh-Hans" ? "已添加 \(ticker)（\(name)）— \(money(invested))" : "Added \(ticker) (\(name)) — \(money(invested))"
+    }
+    static func addedToPortfolio(_ ticker: String) -> String {
+        lang == "zh-Hans" ? "已将 \(ticker) 加入投资组合" : "Added \(ticker) to portfolio"
+    }
+    static func holdingUpdated(_ ticker: String, _ price: Double) -> String {
+        lang == "zh-Hans" ? "已将 \(ticker) 更新为 \(money(price, "%.2f"))" : "Updated \(ticker) to \(money(price, "%.2f"))"
+    }
+    static func holdingRemoved(_ ticker: String) -> String {
+        lang == "zh-Hans" ? "已移除 \(ticker)" : "Removed \(ticker)"
+    }
+    static var holdingNotFoundCheckTicker: String { lang == "zh-Hans" ? "未找到该持仓，请检查股票代码。" : "Holding not found. Check the ticker symbol." }
+    static var holdingNotFound: String { lang == "zh-Hans" ? "未找到该持仓。" : "Holding not found." }
+    static var financeHelp: String { lang == "zh-Hans" ? "关于你的投资组合，有什么可以帮你？" : "How can I help with your portfolio?" }
+    static var commandNotUnderstood: String { lang == "zh-Hans" ? "我没听懂这条指令。" : "I didn't understand that command." }
+    static var healthHelp: String { lang == "zh-Hans" ? "关于健康，有什么可以帮你？" : "How can I help with your health?" }
+    static var noHealthProfile: String { lang == "zh-Hans" ? "还没有健康档案，请先在健康页设置。" : "No health profile found. Set up your profile in the Health tab first." }
+    static var invalidWeight: String { lang == "zh-Hans" ? "体重数值无效，需在 20–500 kg 之间。" : "Invalid weight value. Must be between 20-500 kg." }
+    static var invalidDelta: String { lang == "zh-Hans" ? "变化值无效，需在 -50 到 +50 kg 之间。" : "Invalid delta value. Must be between -50 and +50 kg." }
+    static var deltaOutOfRange: String { lang == "zh-Hans" ? "这样体重会超出有效范围（20–500 kg）。" : "That would put weight outside the valid range (20-500 kg)." }
+    private static func weightChange(_ delta: Double) -> String {
+        let amount = String(format: "%.1f kg", abs(delta))
+        if lang == "zh-Hans" { return delta < 0 ? "减少 \(amount)" : (delta > 0 ? "增加 \(amount)" : "无变化") }
+        return delta < 0 ? "\(amount) lost" : (delta > 0 ? "\(amount) gained" : "maintained")
+    }
+    static func weightUpdated(delta: Double, current: Double) -> String {
+        let cur = String(format: "%.1f", current)
+        return lang == "zh-Hans" ? "体重已更新：\(weightChange(delta))，当前 \(cur) kg。" : "Weight updated: \(weightChange(delta)). Current: \(cur) kg."
+    }
+    static func deltaRecorded(_ delta: Double, newWeight: Double) -> String {
+        let signed = String(format: "%+.1f", delta), cur = String(format: "%.1f", newWeight)
+        return lang == "zh-Hans" ? "已记录变化 \(signed) kg（\(weightChange(delta))），当前 \(cur) kg。" : "Delta recorded: \(signed) kg (\(weightChange(delta))). New weight: \(cur) kg."
+    }
+
+    // Transaction log details
+    static var viaFinanceTab: String { lang == "zh-Hans" ? "（投资助手）" : " (Finance tab)" }
+    static var viaAICommand: String { lang == "zh-Hans" ? "（AI 指令）" : " (AI command)" }
+    static func priceChangedTo(_ price: Double) -> String { (lang == "zh-Hans" ? "价格 → " : "Price → ") + money(price, "%.2f") }
+    static var positionClosed: String { lang == "zh-Hans" ? "已平仓" : "Position closed" }
+    static func newPosition(_ invested: Double, at price: Double) -> String {
+        (lang == "zh-Hans" ? "新建持仓：" : "New position: ") + "\(money(invested)) @ \(money(price, "%.2f"))"
+    }
+    static func dcaAdded(_ amount: Double, _ ticker: String) -> String {
+        lang == "zh-Hans" ? "定投：\(ticker) +\(money(amount))" : "DCA: +\(money(amount)) to \(ticker)"
+    }
+    static var summary: String { lang == "zh-Hans" ? "总结" : "Summary" }
+
     // Misc
     static func openLocationIn(_ location: String) -> String {
         lang == "zh-Hans" ? "用以下地图打开「\(location)」：" : "Open \"\(location)\" in:"

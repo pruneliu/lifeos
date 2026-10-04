@@ -148,11 +148,46 @@ final class AIManager {
     private let baseURL = "https://api.deepseek.com/chat/completions"
     private let model = "deepseek-chat"
 
+    /// Local calendar date as "yyyy-MM-dd" (no time, no timezone).
+    private static func localDayString(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone.current
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: date)
+    }
+
+    /// "today" / "tomorrow" / "yyyy-MM-dd" for a task's day, so summaries don't
+    /// have to guess which day a bare time like "下午3点" belongs to.
+    private static func relativeDayLabel(_ date: Date) -> String {
+        if Calendar.current.isDateInToday(date) { return "today" }
+        if Calendar.current.isDateInTomorrow(date) { return "tomorrow" }
+        return localDayString(date)
+    }
+
+    /// The next 14 local days with weekday names. LLMs are unreliable at date
+    /// arithmetic ("明天" was being resolved to today), so the prompt gives the
+    /// model a lookup table instead of asking it to compute dates.
+    private static func upcomingDatesTable(from now: Date) -> String {
+        let calendar = Calendar.current
+        let weekdayFormatter = DateFormatter()
+        weekdayFormatter.locale = Locale(identifier: "en_US_POSIX")
+        weekdayFormatter.timeZone = TimeZone.current
+        weekdayFormatter.dateFormat = "EEEE"
+        let zhWeekdays = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"]
+        let labels = [0: "today / 今天", 1: "tomorrow / 明天", 2: "day after tomorrow / 后天"]
+
+        return (0..<14).compactMap { offset -> String? in
+            guard let day = calendar.date(byAdding: .day, value: offset, to: now) else { return nil }
+            let zh = zhWeekdays[calendar.component(.weekday, from: day) - 1]
+            var line = "- \(localDayString(day)) \(weekdayFormatter.string(from: day)) (\(zh))"
+            if let label = labels[offset] { line += " ← \(label)" }
+            return line
+        }.joined(separator: "\n")
+    }
+
     private func systemPrompt(existingTasks: [LifeTask]) -> String {
         let now = Date.now
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime]
-        let dateString = formatter.string(from: now)
 
         // Compute local timezone offset for the LLM (e.g., "+08:00")
         let secondsFromGMT = TimeZone.current.secondsFromGMT()
@@ -161,20 +196,32 @@ final class AIManager {
         let tzSign = secondsFromGMT >= 0 ? "+" : "-"
         let tzOffset = String(format: "%@%02d:%02d", tzSign, tzHours, tzMinutes)
 
+        let localTimeFormatter = DateFormatter()
+        localTimeFormatter.locale = Locale(identifier: "en_US_POSIX")
+        localTimeFormatter.timeZone = TimeZone.current
+        localTimeFormatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
+        let localNow = localTimeFormatter.string(from: now) + tzOffset
+        let tomorrow = Self.localDayString(Calendar.current.date(byAdding: .day, value: 1, to: now) ?? now)
+        let datesTable = Self.upcomingDatesTable(from: now)
+
         let taskContext: String
         if existingTasks.isEmpty {
             taskContext = "No existing tasks."
         } else {
             taskContext = existingTasks.map { task in
-                "- id: \(task.id.uuidString) | title: \"\(task.title)\" | timeDisplay: \"\(task.timeDisplay)\" | targetDate: \(ISO8601DateFormatter().string(from: task.targetDate)) | type: \(task.taskType.rawValue)"
+                "- id: \(task.id.uuidString) | title: \"\(task.title)\" | timeDisplay: \"\(task.timeDisplay)\" | targetDate: \(Self.localDayString(task.targetDate)) | type: \(task.taskType.rawValue)"
             }.joined(separator: "\n")
         }
 
         return """
 You are the core parser for a Life OS app. Convert the user's natural language input into a raw, valid JSON object. DO NOT output any markdown, code blocks, or conversational text. ONLY output the raw JSON. Any non-JSON output will cause a system error.
 
-The current date and time is \(dateString).
+The user's current LOCAL date and time is \(localNow).
 The user's local timezone offset is \(tzOffset).
+
+═══ DATE LOOKUP TABLE (CRITICAL) ═══
+Do NOT do date arithmetic yourself. Resolve every relative day ("today", "tomorrow", "明天", "后天", "周五", "next Monday", "下周一") by reading it from this table of the user's local dates:
+\(datesTable)
 
 ═══ LANGUAGE RULE (CRITICAL) ═══
 You MUST generate ALL string fields (title, timeDisplay, notes) in the EXACT SAME LANGUAGE as the user's input.
@@ -193,9 +240,9 @@ You MUST generate ALL string fields (title, timeDisplay, notes) in the EXACT SAM
 
 ═══ TIMEZONE RULE (CRITICAL) ═══
 - The user's timezone offset is \(tzOffset). You MUST append this offset to EVERY datetime string you generate.
-- Example: "2026-05-17T20:00:00\(tzOffset)" for 8:00 PM local time.
-- NEVER output timezone-naive datetime strings (no bare "2026-05-17T20:00:00"). Always include the offset.
-- If the user says "tomorrow 8pm", and the timezone is \(tzOffset), the exactStartTime MUST be "2026-05-17T20:00:00\(tzOffset)".
+- Example: "\(tomorrow)T20:00:00\(tzOffset)" for 8:00 PM local time tomorrow.
+- NEVER output timezone-naive datetime strings (no bare "\(tomorrow)T20:00:00"). Always include the offset.
+- If the user says "tomorrow 8pm", and the timezone is \(tzOffset), the exactStartTime MUST be "\(tomorrow)T20:00:00\(tzOffset)".
 
 ═══ FUZZY TIME BLOCK MAPPING (CRITICAL) ═══
 When the user uses fuzzy time-of-day expressions WITHOUT a specific clock time, map them to these blocks:
@@ -227,8 +274,9 @@ For fuzzy times, set "isExactTime": false, but still compute "startTime" and "en
   * Still compute a reasonable "startTime" for chronological sorting using the fuzzy time block map above.
 
 ═══ TARGET DATE ═══
-- "targetDate": ISO8601 date (midnight UTC) for the task day.
-- "today" → today, "tomorrow" → tomorrow, "next Monday" → compute actual date.
+- "targetDate": the task's LOCAL calendar day as "YYYY-MM-DD" (date only, no time, no timezone), taken from the DATE LOOKUP TABLE.
+- "today"/"今天" → the row marked today, "tomorrow"/"明天" → the row marked tomorrow, "周五"/"Friday" → the next matching weekday in the table.
+- startTime, endTime, exactStartTime and exactEndTime MUST fall on that same targetDate.
 
 ═══ CHINESE HOLIDAY DATE RESOLUTION ═══
 When the user references Chinese holidays, resolve them to the exact calendar date:
@@ -538,7 +586,7 @@ Note: \(note)
 
         let taskList = tasks.isEmpty
             ? "No tasks planned."
-            : tasks.map { "- \($0.title) (\($0.timeDisplay))" }.joined(separator: "\n")
+            : tasks.map { "- \($0.title) (\(Self.relativeDayLabel($0.targetDate)), \($0.timeDisplay))" }.joined(separator: "\n")
 
         let langName = language == "zh-Hans" ? "Simplified Chinese (zh-CN)" : "English"
         let prompt = """
@@ -678,7 +726,7 @@ You MUST output the entire analysis in \(langName).
         } else {
             domainContext += "STUDY TASKS:\n"
             for t in studyTasks {
-                domainContext += "- \(t.title) (\(t.timeDisplay))\n"
+                domainContext += "- \(t.title) (\(Self.relativeDayLabel(t.targetDate)), \(t.timeDisplay))\n"
             }
         }
         if focusSessions.isEmpty {
@@ -710,10 +758,10 @@ You MUST output the entire analysis in \(langName).
             let totalInvested = holdings.reduce(0) { $0 + $1.amountInvested }
             let totalValue = holdings.reduce(0) { $0 + $1.currentValue }
             let totalPnL = totalValue - totalInvested
-            domainContext += "FINANCE: \(holdings.count) holdings, "
-            domainContext += "Invested=\(String(format: "%.0f", totalInvested)), "
-            domainContext += "Value=\(String(format: "%.0f", totalValue)), "
-            domainContext += "PnL=\(String(format: "%.0f", totalPnL))\n"
+            domainContext += "FINANCE (all amounts in US dollars, write them as $): \(holdings.count) holdings, "
+            domainContext += "Invested=$\(String(format: "%.0f", totalInvested)), "
+            domainContext += "Value=$\(String(format: "%.0f", totalValue)), "
+            domainContext += "PnL=$\(String(format: "%.0f", totalPnL))\n"
         }
 
         let langName = language == "zh-Hans" ? "Simplified Chinese (zh-CN)" : "English"
@@ -1019,14 +1067,14 @@ RULES:
     }
 
     private func parseDateOnly(_ dateString: String) throws -> Date {
-        if let date = try? parseISO8601Date(dateString) {
-            return Calendar.current.startOfDay(for: date)
-        }
         let dateFormatter = DateFormatter()
         dateFormatter.locale = Locale(identifier: "en_US_POSIX")
         dateFormatter.dateFormat = "yyyy-MM-dd"
         dateFormatter.timeZone = TimeZone.current
-        if let date = dateFormatter.date(from: dateString) {
+        if let date = dateFormatter.date(from: String(dateString.prefix(10))) {
+            return Calendar.current.startOfDay(for: date)
+        }
+        if let date = try? parseISO8601Date(dateString) {
             return Calendar.current.startOfDay(for: date)
         }
         throw AIManagerError.decodingError(
